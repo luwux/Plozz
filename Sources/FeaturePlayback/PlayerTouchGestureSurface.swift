@@ -146,8 +146,8 @@ public struct PlayerTouchGestureSurface: UIViewRepresentable {
             }
             let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
             hold.addTarget(self, action: #selector(held(_:)))
-            hold.minimumPressDuration = 1
-            hold.allowableMovement = 12
+            hold.minimumPressDuration = 0.35
+            hold.allowableMovement = 24
             pinch.addTarget(self, action: #selector(pinched(_:)))
             pan.addTarget(self, action: #selector(panned(_:)))
             pan.maximumNumberOfTouches = 1
