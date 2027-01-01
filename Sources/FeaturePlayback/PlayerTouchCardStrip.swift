@@ -263,6 +263,9 @@ public struct PlayerTouchScrubBar: View {
     @State private var isTouching = false
     @GestureState private var isDragging = false
     @State private var scrubStartSeconds: TimeInterval = 0
+    @State private var hasMoved = false
+
+    private static let minimumDrag: CGFloat = 2
 
     private static let touchTargetHeight: CGFloat = 44
 
@@ -300,35 +303,50 @@ public struct PlayerTouchScrubBar: View {
             .animation(.easeOut(duration: 0.12), value: isTouching)
             .contentShape(Rectangle())
             .gesture(
+                // Like the system player: the touch never moves the playhead, only the drag distance does.
                 DragGesture(minimumDistance: 0)
                     .updating($isDragging) { _, dragging, _ in dragging = true }
                     .onChanged { value in
-                        if !isTouching {
+                        isTouching = true
+                        if !hasMoved {
+                            guard abs(value.translation.width) >= Self.minimumDrag else { return }
                             scrubStartSeconds = currentSeconds
-                            isTouching = true
+                            hasMoved = true
                             onScrubbingChanged(true)
                         }
-                        let x = min(max(value.location.x, 0), width)
-                        onScrub(duration * Double(x / width))
+                        onScrub(target(for: value.translation.width, width: width))
                     }
                     .onEnded { value in
-                        let x = min(max(value.location.x, 0), width)
-                        onScrub(duration * Double(x / width))
                         isTouching = false
+                        guard hasMoved else { return }
+                        let end = target(for: value.translation.width, width: width)
+                        onScrub(end)
+                        hasMoved = false
                         onScrubbingChanged(false)
-                        if duration.isFinite, duration > 0, duration * Double(x / width) != scrubStartSeconds {
-                            feedback.emit(.selection)
-                        }
+                        if end != scrubStartSeconds { feedback.emit(.selection) }
                     }
             )
         }
         .frame(height: Self.touchTargetHeight)
         .onChange(of: isDragging) { _, dragging in
-            if !dragging, isTouching {
-                isTouching = false
+            guard !dragging else { return }
+            isTouching = false
+            if hasMoved {
+                hasMoved = false
                 onScrubbingChanged(false)
             }
         }
+    }
+
+    private func target(for translation: CGFloat, width: CGFloat) -> TimeInterval {
+        Self.target(from: scrubStartSeconds, translation: translation, width: width, duration: duration)
+    }
+
+    static func target(
+        from start: TimeInterval, translation: CGFloat, width: CGFloat, duration: TimeInterval
+    ) -> TimeInterval {
+        guard duration.isFinite, duration > 0, width > 0 else { return start }
+        return min(max(start + duration * Double(translation / width), 0), duration)
     }
 }
 

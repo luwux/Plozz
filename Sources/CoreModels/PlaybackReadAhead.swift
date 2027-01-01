@@ -8,7 +8,7 @@ public enum PlaybackReadAhead: String, CaseIterable, Sendable {
     case tenMinutes
     case maximumAvailable
 
-    public static let `default`: Self = .automatic
+    public static let `default`: Self = .maximumAvailable
 
     public var title: LocalizedStringResource {
         switch self {
@@ -33,7 +33,7 @@ public struct PlaybackReadAheadStore {
     public func load() -> PlaybackReadAhead {
         guard let stored = defaults.object(forKey: Self.storageKey) else { return .default }
         guard let rawValue = stored as? String, let preference = PlaybackReadAhead(rawValue: rawValue) else {
-            Self.logger.error("Invalid playback read-ahead preference; using Automatic")
+            Self.logger.error("Invalid playback read-ahead preference; using the default")
             return .default
         }
         return preference
