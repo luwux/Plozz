@@ -302,7 +302,7 @@ struct MacHome: View {
             if library.upcoming.failedSourceCount > 0 {
                 MacUpcomingFailure(model: library.upcoming).padding(.horizontal, MacPageLayout.inset)
             }
-            if library.upcoming.lastHiddenTitle != nil {
+            if library.upcoming.canUndoHide {
                 Button("Undo hide") { library.upcoming.undoHide() }.padding(.horizontal, MacPageLayout.inset)
             }
         }
@@ -547,6 +547,7 @@ struct MacContinueWatchingRail: View {
 }
 
 private struct MacContinueWatchingCard: View {
+    @State private var snapshot = ContinuousClock.now
     let item: MediaItem
     let style: ContinueWatchingArtworkStyle
     let details: ContinueWatchingPlaybackDetails
@@ -559,6 +560,7 @@ private struct MacContinueWatchingCard: View {
     @State private var download: MacDownloadRequest?
 
     var body: some View {
+        let item = session.library?.refreshedItem(self.item, since: snapshot) ?? self.item
         let playable = [.movie, .episode, .video].contains(item.kind)
             && item.locallyValidatedPlayableSource && !item.opensExternalSource
         let plays = playable && !item.isUpcomingUnaired && action == .play
@@ -578,6 +580,7 @@ private struct MacContinueWatchingCard: View {
         .accessibilityHint(plays ? Text("Play") : Text("Open detail page"))
         .contextMenu { MacContinueWatchingActions(item: item, openDetails: openDetails, download: $download) }
         .macDownloadPresentation($download)
+        .onChange(of: self.item) { snapshot = .now }
     }
 }
 
@@ -742,6 +745,8 @@ extension EnvironmentValues {
     @Entry var macHomeRailLayout = false
     @Entry var macBrowserPath: Binding<NavigationPath>? = nil
     @Entry var macHeroControlSize: ControlSize = .large
+    @Entry var macDetailRevealDeadline: Duration = .milliseconds(400)
+    @Entry var macDetailCreditsDeadline: Duration = .seconds(2)
     @Entry var macPlaylistOrigin: VideoPlaylistPlaybackOrigin? = nil
 }
 
@@ -956,6 +961,8 @@ struct MacCardRail<Cards: View>: View {
                 }
             }
             .scrollTargetLayout()
+            // Lazy stacks cache removed cells, so discarded placeholders would keep shimmering.
+            .id(cells.isEmpty)
             .frame(width: max(0, CGFloat(cells.count + placeholders) * layout.pitch - layout.spacing), alignment: .leading)
             // A trailing scroll margin shifts the leading card on right-to-left resize.
             .padding(.trailing, layout.trailingInset)
@@ -1067,6 +1074,7 @@ struct MacBrowseCardInteraction: ViewModifier {
 }
 
 struct MacPoster: View {
+    @State private var snapshot = ContinuousClock.now
     let item: MediaItem
     var source: String?
     var appearance = HomeRowAppearance()
@@ -1093,6 +1101,7 @@ struct MacPoster: View {
     }
 
     var body: some View {
+        let item = session.library?.refreshedItem(self.item, since: snapshot) ?? self.item
         let title = session.spoilers.title(for: item)
         let status = status(spoilers: session.spoilers, showsCount: showsCount)
         let style = appearance.style ?? .poster
@@ -1128,6 +1137,7 @@ struct MacPoster: View {
             MacProviderActions(item: item)
         }
         .macDownloadPresentation($download)
+        .onChange(of: self.item) { snapshot = .now }
     }
 }
 
@@ -1155,6 +1165,7 @@ extension View {
         overlay(alignment: .topTrailing) {
             if visible {
                 MacCardWatchMark(item, spoilers: spoilers, seerConnected: seerConnected)
+                    .macCardDetail()
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }
